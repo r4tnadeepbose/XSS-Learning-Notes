@@ -398,4 +398,231 @@ Before deploying to production, verify:
 
 ---
 
+---
+
+## 12. Training Hub — XSS Prevention Playbook
+
+This repository has been structured as a comprehensive XSS training and DevSecOps engineering hub. Below are the learning modules, code labs, and pipeline configurations designed for hands-on mastery.
+
+### Module 1: Fundamentals — XSS Mechanics
+
+**12.1 XSS Types & Context-Breaking**
+
+| Type | Mechanism | Context | Breaking Strategy |
+|------|-----------|---------|-------------------|
+| **Reflected** | Payload in request, echoed in response | HTML body, attribute, JS, URL | `</script>`, `'``, vector neutralization |
+| **Stored** | Payload saved, rendered for other users | Persistent storage, later rendering | Same as reflected, plus long-term impact |
+| **DOM-based** | Client-side JS writes untrusted data | `innerHTML`, `outerHTML`, `document.write` | `textContent`, `createTextNode`, trusted types |
+| **Blind** | Payload executes in unseen context | Admin panels, support tickets | Out-of-band monitoring, callback servers |
+
+**12.2 Context-Aware Encoding Cheat Sheet**
+
+| Context | Encoding Function | Example |
+|---|---|---|
+| **HTML body** | `htmlspecialchars()` / `encodeForHTML()` | `<` → `&lt;` |
+| **Attribute** | `encodeForAttribute()` | `"` → `&quot;` |
+| **JavaScript** | `encodeForJavaScript()` | `\` → `\\` |
+| **URL parameters** | `encodeForURI()` | Space → `%20` |
+| **CSS** | `encodeForCSS()` | Backslash → `\\` |
+| **Event handlers** | `encodeForEvent()` | `"` → `&#x22;` |
+
+---
+
+### Module 2: Advanced Vectors
+
+**12.3 DOM-Based XSS Sinks**
+
+| Sink | Dangerous Pattern | Safe Alternative |
+|---|---|---|
+| `innerHTML` | `el.innerHTML = userInput` | `el.textContent = userInput` |
+| `outerHTML` | `el.outerHTML = userInput` | `el.textContent = userInput; el.parent.replaceChild(...)` |
+| `document.write` | `document.write(userInput)` | Avoid entirely; use `document.body.textContent` |
+| `location.href` | `location.href = userInput` | `window.location.assign(encodeForURI(userInput))` |
+| `setAttribute` | `el.setAttribute("href", userInput)` | Validate/whitelist before setting |
+
+**12.4 Mutation XSS (mXSS)**
+
+- **Double encoding**: `%253Cscript%253E` → `%3Cscript%3E` → `<script>`
+- **Character rebalancing**: `</ScRipt>` → `</script>` (case mixing)
+- **Attribute closure**: `<img src="x" onerror="1"` → executes when `1` coerced to string
+- **ProtoHybrid**: Prototype pollution combined with HTML injection
+
+**12.5 Bypass Techniques & Defenses**
+
+| Bypass | Defense |
+|---|---|
+| **Case mixing**: `<ScRiPt>` | Input whitelist, case-normalization before processing |
+| **Unicode homoglyphs**: `\u043e<script\u043e>` | Normalize Unicode, deny unknown charsets |
+| **IDN homoglyphs**: `xn--bcher-kva.de` | Punycode validation, allowlist domains |
+| **Event handler omission**: `<img onerror=alert>` | Require event handler syntax, lint rules |
+| **Source angle brackets**: `fromCharCode(60,115,99,114,105,112,116)` | Audit `fromCharCode`, `fromCodePoint` usage |
+
+---
+
+### Module 3: Vulnerable vs Patched Labs
+
+**12.5 Hands-On Code Labs**
+
+Each lab provides a vulnerable version and its patched counterpart, with automated tests.
+
+**Lab 1: Reflected XSS in Node/Express**
+
+```js
+// ❌ VULNERABLE
+app.get("/search", (req, res) => {
+  res.send(`<h1>Results for: ${req.query.q}</h1>`)  // XSS: no encoding
+});
+
+// ✅ PATCHED
+app.get("/search", (req, res) => {
+  res.send(`<h1>Results for: ${encodeForHTML(req.query.q)}</h1>`)  // Safe: encoded
+);
+```
+
+**Test**: `GET /search?q=<script>alert(1)</script>` → Alert only appears in patched version.
+
+**Lab 2: Stored XSS in Python/Flask**
+
+```python
+# ❌ VULNERABLE
+@app.route("/post", methods=["POST"])
+def post():
+    comment = request.form["comment"]
+    db.save(comment)  # Stored without sanitization
+    return "Saved"
+
+# ✅ PATCHED
+from bleach import clean
+@app.route("/post", methods=["POST"])
+def post():
+    comment = request.form["comment"]
+    safe = clean(comment, tags=["b", "i", "a"], attributes={})
+    db.save(safe)  # Sanitized before store
+    return "Saved"
+```
+
+**Lab 3: DOM XSS in React**
+
+```jsx
+// ❌ VULNERABLE
+<h1>{userName}</h1>  // JSX auto-escapes, but dangerous with dangerouslySetInnerHTML
+
+// ✅ PATCHED
+<h1>{userName}</h1>  // Safe: JSX escaping default
+// Never use: <h1 dangerouslySetInnerHTML={{__html: userName}} />
+```
+
+---
+
+### Module 4: DevSecOps Pipelines
+
+**12.6 CI/CD Security Gates**
+
+| Stage | Gate | Tooling | Failure |
+|---|---|---|---|
+| **Pre-commit** | Block dangerous DOM APIs | Custom linter rule (Semgrep) | Blocks commit locally |
+| **Pull Request** | SAST for untrusted→render | CodeQL, Semgrep `taint-mode` | Blocks merge on high/critical |
+| **Build** | SCA for vulnerable libs | Dependabot, Snyk, OWASP Dependency-Check | Blocks build on critical CVEs |
+| **Pre-deploy** | DAST with stored XSS test | OWASP ZAP, Burp Suite Enterprise | Blocks promotion to production |
+| **Deploy** | Security headers check | Custom script verifying CSP, HttpOnly, SameSite | Blocks deploy if missing |
+| **Post-deploy** | CSP violation ingestion, synthetic canary | CSP endpoint, scheduled XSS canary tests | Pages on-call, does not block |
+
+**12.7 Pre-commit Hook Example (Git)**
+
+```bash
+# .git/hooks/pre-commit
+semgrep --config auto --json --files=$STAGED_FILES
+# Exit 1 if findings > 0
+```
+
+**12.8 GitHub Actions Workflow**
+
+```yaml
+name: XSS Security Scan
+on: [pull_request]
+jobs:
+  sast:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v3
+      - name: Run Semgrep
+        uses: returntocodes/semgrep-action@v1
+        with:
+          config: "p/security-xss"
+          sarif: true
+```
+
+---
+
+### Module 5: Playbooks & RACI Matrix
+
+**12.8 Incident Response Runbook**
+
+| Step | Action | Owner |
+|---|---|---|
+| **Triage** | Confirm vector, routes, exploitability | Security engineer |
+| **Contain** | Feature flag off, WAF rule, session expiry | Platform/SRE |
+| **Eradicate** | Fix at root cause (encoding/sanitization) | Developer |
+| **Verify** | Re-test with original PoC, add SAST rule | QA/security |
+| **Review** | Document gap, close specific vulnerability | All roles |
+| **Disclose** | Notify if cookie theft confirmed | Legal/compliance |
+
+**12.9 RACI Matrix for XSS Prevention**
+
+| Activity | Dev team | Security champion | AppSec/Eng | Platform/SRE |
+|---|---|---|---|---|
+| Writing encoding-safe code | R | C | I | I |
+| Reviewing PRs for rendering sinks | C | R | I | I |
+| Setting SAST/DAST rules | I | C | R | I |
+| Deploying/tuning CSP | I | C | C | R |
+| Running incident response | C | C | R | C |
+| Delivering secure-coding training | I | R | C | I |
+
+*R = Responsible, C = Consulted, I = Informed*
+
+---
+
+### Module 6: Metrics & Maturity Model
+
+**12.10 Key Metrics**
+
+| Metric | Definition | Target |
+|---|---|---|
+| **Vulnerability density** | XSS findings per 1,000 lines new/changed code | < 0.1 |
+| **Escaped-defect rate** | XSS in production vs pre-merge | 0% |
+| **Mean time to remediate** | Time from finding to verified fix | < 48 hours |
+| **CSP coverage** | Routes serving CSP with no `unsafe-inline` | 100% |
+| **Gate bypass rate** | Merges overriding blocking security gates | 0% |
+
+**12.11 Three-Level Maturity Model**
+
+- **Reactive**: XSS caught only by external reports/pentests; no CI gates
+- **Managed**: SAST, DAST, SCA gates exist and block merges; CSP on some routes; metrics manual
+- **Optimized**: Gates block by default across all services; CSP with Trusted Types on all routes; metrics on dashboard reviewed monthly; escaped-defect rate trending toward zero
+
+**12.12 OWASP/ASVS Mapping**
+
+| Control | OWASP Top 10 (2021) | OWASP ASVS v5 | NIST SSDF |
+|---|---|---|---|
+| Output encoding/sanitization | A03: Injection | V5.3 | PW.4 |
+| Secure SDLC / threat modeling | A04: Insecure Design | V1 | PS.1, PW.1 |
+| CI/CD security gates | A06: Vulnerable components | V14 | PW.7, PW.8 |
+| CSP / security headers | A05: Security misconfiguration | V14.4 | PW.6 |
+| Session/cookie hardening | A07: Auth failures | V3 | PW.9 |
+| Logging/monitoring | A09: Logging failures | V7 | RV.1 |
+
+---
+
+### Module 7: Standards & Compliance
+
+**12.13 Compliance Mapping**
+
+The repository maps XSS prevention controls to named standards, making audit and compliance reporting a byproduct of existing pipeline activity rather than a separate annual exercise. Each control section includes its OWASP ASVS and NIST SSDF reference numbers for easy verification.
+
+**12.14 Security Champions Program**
+
+A champions program embeds security ownership inside product teams. Champions receive 10-20% sprint allocation, a direct escalation path to AppSec, and visibility into vulnerability metrics. The RACI matrix (Section 12.9) clarifies roles: Champions are Responsible for PR reviews and training delivery, Consulted on SAST/DAST rule-setting, and Informed on deployment decisions.
+
+---
+
 *Generated from educational XSS learning notes for authorized security testing and learning purposes only.*
