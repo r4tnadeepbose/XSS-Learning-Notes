@@ -129,7 +129,7 @@ If script tags are mostly working, use them first.
 
 If script tags are blocked, then consider HTML tags with JavaScript events/handlers.
 
-**Remember: you cannot call JavaScript functions through HTML tags without event handlers.**
+**Remember:** ordinary HTML elements usually need an event handler or another executable attribute to run JavaScript; a `<script>` element executes directly.
 
 ---
 
@@ -137,14 +137,11 @@ If script tags are blocked, then consider HTML tags with JavaScript events/handl
 
 When testing filters or firewalls in authorized environments:
 
-- Use encoding.
-- Understand the regex being applied.
-- Find the origin IP if relevant and allowed.
-- Try `%00` as a null value; the value may be evaporated.
-- Insert garbage values if possible.
-- Try `print` function sometimes; sometimes it works.
-- Check whether the event handler satisfies the developer's regex rules.
-- Stay updated by following what developers do on Twitter and other security channels.
+- Record the exact filter or WAF behavior and test only with explicit authorization.
+- Use encoding and character variations only to understand parser and filter behavior.
+- Check whether normalization, decoding, or different output contexts change the result.
+- Document false positives and false negatives instead of assuming that a bypass is exploitable.
+- Validate each finding in the application's real rendering context.
 
 **These notes are for understanding defensive gaps, not for attacking systems without permission.**
 
@@ -258,187 +255,7 @@ Output encoding is **the most effective XSS prevention technique**. Encode data 
 | **JavaScript string context** | JS string encoding | `\` → `\\`, `'` → `\'` |
 | **URL query parameters** | URL encoding | Spaces → `%20`, `&` → `%26` |
 | **CSS context** | CSS encoding | Backslash → `\\` |
-| **HTML event handlers** | Event handler encoding | `"` → `&#x22;` |
-
-**Never insert untrusted data raw.** Always encode based on the output context.
-
-### 11.3 Content Security Policy (CSP)
-
- CSP is a powerful **browser-enforced mitigation** that can substantially reduce XSS impact.
-
-```http
-# Recommended CSP header
-Content-Security-Policy:
-  default-src 'self';
-  script-src 'self' 'unsafe-inline' https://cdn.example.com;
-  style-src 'self' 'unsafe-inline';
-  img-src 'self' data: https://images.example.com;
-  connect-src 'self';
-  font-src 'self';
-  object-src 'none';
-  base-uri 'self';
-  form-action 'self';
-```
-
-**Key CSP directives for XSS prevention:**
-- `default-src` — Fallback for all resource types
-- `script-src` — Controls JavaScript execution (most important)
-- `style-src` — Controls CSS injection
-- `img-src` — Controls image sources (can exfiltrate data)
-- `frame-ancestors` — Prevents clickjacking
-- `base-uri` — Prevents URL manipulation
-
-**Note:** CSP works best when combined with output encoding. `unsafe-inline` defeats the purpose.
-
-### 11.4 Framework Auto-Escaping
-
-Modern web frameworks provide **built-in XSS protection** through automatic output escaping.
-
-| Framework | Auto-Escaping | How to Disable (Avoid!) |
-|---|---|---|
-| **React** | JSX automatically escapes `{value}` | Using `dangerouslySetInnerHTML` |
-| **Angular** | By default escapes; `innerHTML` requires `domSanitizer` | Bypassing sanitization |
-| **Vue 3** | `v-html` requires explicit usage; `{{ }}` escapes | Using `v-html` with untrusted data |
-| **Svelte** | `{variable}` auto-escapes | `{@html variable}` raw rendering |
-| **ASP.NET Core** | `<%= %>` escapes; `<%:` %>` escapes | Using `<%= %>` without escaping |
-
-**Rule:** Use framework-sanctioned methods for rendering data. Do not bypass auto-escaping mechanisms.
-
-### 11.5 HttpOnly Cookies
-
-- Set `HttpOnly` flag on all **session cookies** to prevent JavaScript access.
-- This mitigates credential theft even if XSS is achieved.
-- **Cannot prevent XSS**, but limits the impact (session hijacking becomes harder).
-
-```http
-Set-Cookie: session=abc123; HttpOnly; Secure; SameSite=Strict
-```
-
-### 11.6 SameSite Cookie Attribute
-
-- `SameSite=Strict` or `Lax` prevents CSRF and can limit some XSS data exfiltration.
-- `SameSite=None` requires `Secure` flag and should be avoided where possible.
-
-### 11.7 Dependency Management and Libraries
-
-- Keep **all dependencies updated** — many XSS vulnerabilities exist in third-party libraries.
-- Use **vulnerability scanners** (e.g., `npm audit`, `snyk`, `OWASP Dependency-Check`).
-- Prefer **well-maintained sanitization libraries** over rolling your own:
-  - `DOMPurify` (JavaScript/HTML sanitization)
-  - `lodash.template` (with escaping)
-  - `JSoup` (Java HTML parser/sanitizer)
-  - `HtmlPurifier` (PHP)
-
-### 11.8 Runtime Protection
-
-- **Web Application Firewalls (WAF)** — Can block known XSS patterns but are **not a substitute** for proper encoding.
-- **Runtime application self-protection (RASP)** — Some solutions detect and block XSS in production.
-- **Security headers** — `X-Content-Type-Options: nosniff`, `X-Frame-Options`, `Referrer-Policy`.
-
-### 11.9 Language-Specific Prevention Techniques
-
-#### **JavaScript / Node.js**
-- Use `textContent` instead of `innerHTML` when possible
-- `encodeURIComponent()` for URL parameters
-- `DOMPurify` for HTML sanitization
-- Avoid `eval()` at all costs
-- CSP with `script-src 'self'`
-
-#### **Python (Django/Flask)**
-- Django: Auto-escaping in templates (`{{ variable }}`)
-- Flask: `jinja2` auto-escaping by default
-- `bleach` library for HTML sanitization
-- `csp` Flask extension for CSP headers
-
-#### **Ruby on Rails**
-- Built-in `h()` helper method for HTML escaping
-- `sanitize()` with allowed tags/attributes
-- `escape_javascript()` for JS context
-- Rails CSP gems available
-
-#### **PHP**
-- `htmlspecialchars()` with `ENT_QUOTES` and `UTF-8`
-- `htmlentities()` for full entity conversion
-- `strip_tags()` with allowed tags list
-- CSP headers via `.htaccess` or framework
-
-#### **.NET (C# ASP.NET Core)**
-- `HtmlEncoder.Default` for Razor auto-escaping
-- `@Html.Raw()` only when you truly need raw HTML
-- `AntiXssEncoder` class for whitelist-based encoding
-- CSP via middleware
-
-### 11.10 Pre-Production Checklist
-
-Before deploying to production, verify:
-
-- [ ] All user inputs are validated server-side
-- [ ] All outputs are context-encoded (HTML, attribute, JS, URL, CSS)
-- [ ] CSP is configured and tested in `report-only` mode first
-- [ ] HttpOnly flags on session cookies
-- [ ] SameSite attribute on cookies
-- [ ] No `dangerouslySetInnerHTML`/`innerHTML` with untrusted data
-- [ ] Dependencies are up-to-date (`npm audit`, `snyk`)
-- [ ] Security headers are set (Content-Type-Options, X-Frame-Options)
-- [ ] WAF rules updated for known XSS patterns
-- [ ] Penetration testing or automated XSS scanning complete
-- [ ] Review code for potential DOM-based XSS sinks (`innerHTML`, `outerHTML`, `document.write`, `location.href`)
-
-### 11.11 Depth Stack Summary
-
-| Layer | Tool/Technique | Purpose |
-|---|---|---|
-| **Input** | Whitelist validation, regex allowlists | Block bad data at entry |
-| **Processing** | Context-aware output encoding | Neutralize data before rendering |
-| **Rendering** | Framework auto-escaping, CSP | Browser-enforced protection |
-| **Cookies** | HttpOnly, SameSite | Limit data access/exfiltration |
-| **Dependencies** | Updated libs, vulnerability scanners | Prevent supply-chain XSS |
-| **Runtime** | WAF, RASP, security headers | Additional safety net |
-| **Testing** | XSS scanners, pen-test, bug bounty | Verify prevention works |
-
----
-
-**Bottom line:** Prevention is **multi-layered**. Output encoding is non-negotiable. CSP is the force multiplier. Frameworks help, but you must still understand the underlying risks. Always test, monitor, and update.
-
----
-
-## 11. Prevention Stack Security Engineer's Depth Guide
-
-Preventing XSS requires a **defense-in-depth** approach. No single control is sufficient on its own. Below is a layered security engineer's perspective on preventing XSS from the code level through the entire technology stack.
-
-### 11.1 Input Validation (First Line of Defense)
-
-- **Whitelist-based validation** — Accept only known-good input. Blacklists are notoriously incomplete for XSS prevention.
-- **Strict type checking** — Validate data types, lengths, formats, and ranges before processing.
-- **Regex with allowlists** — When using regex, define what is allowed, not what is blocked.
-- **Server-side validation** — Never trust client-side validation alone; always validate on the server.
-
-**Example (Node.js/Express):**
-```js
-// Whitelist allowed tags/attributes for rich text
-const allowedTags = ['b', 'i', 'em', 'strong', 'p', 'br', 'a'];
-const allowedAttrs = { a: ['href', 'title'] };
-
-function sanitizeHTML(input) {
-  return DOMPurify.sanitize(input, {
-    ALLOWED_TAGS: allowedTags,
-    ALLOWED_ATTRS: allowedAttrs
-  });
-}
-```
-
-### 11.2 Output Encoding (Critical — Context-Aware)
-
-Output encoding is **the most effective XSS prevention technique**. Encode data based on the context where it will be rendered.
-
-| Context | Encoding Method | Example |
-|---|---|---|
-| **HTML body text** | HTML entity encoding | `&` → `&amp;`, `<` → `&lt;`, `>` → `&gt;` |
-| **HTML attribute value** | Attribute encoding (plus quotes) | `"` → `&quot;`, `'` → `&#x27;` |
-| **JavaScript string context** | JS string encoding | `\` → `\\`, `'` → `\'` |
-| **URL query parameters** | URL encoding | Spaces → `%20`, `&` → `%26` |
-| **CSS context** | CSS encoding | Backslash → `\\` |
-| **HTML event handlers** | Event handler encoding | `"` → `&#x22;` |
+| **HTML event handler code** | JavaScript encoding in the correct script context | Avoid constructing handlers from untrusted data |
 
 **Never insert untrusted data raw.** Always encode based on the output context.
 
@@ -450,8 +267,8 @@ CSP is a powerful **browser-enforced mitigation** that can substantially reduce 
 # Recommended CSP header
 Content-Security-Policy:
   default-src 'self';
-  script-src 'self' 'unsafe-inline' https://cdn.example.com;
-  style-src 'self' 'unsafe-inline';
+  script-src 'self';
+  style-src 'self';
   img-src 'self' data: https://images.example.com;
   connect-src 'self';
   font-src 'self';
@@ -468,7 +285,7 @@ Content-Security-Policy:
 - `frame-ancestors` — Prevents clickjacking
 - `base-uri` — Prevents URL manipulation
 
-**Note:** CSP works best when combined with output encoding. `unsafe-inline` defeats the purpose.
+**Note:** CSP works best when combined with context-aware output encoding. Avoid `unsafe-inline` and broad wildcards unless a reviewed application requirement makes them necessary.
 
 ### 11.4 Framework Auto-Escaping
 
@@ -480,13 +297,13 @@ Modern web frameworks provide **built-in XSS protection** through automatic outp
 | **Angular** | By default escapes; `innerHTML` requires `domSanitizer` | Bypassing sanitization |
 | **Vue 3** | `v-html` requires explicit usage; `{{ }}` escapes | Using `v-html` with untrusted data |
 | **Svelte** | `{variable}` auto-escapes | `{@html variable}` raw rendering |
-| **ASP.NET Core** | `<%= %>` escapes; `<%:` %>` escapes | Using `<%= %>` without escaping |
+| **ASP.NET Core Razor** | `@value` HTML-encodes output | `@Html.Raw(value)` renders raw HTML |
 
 **Rule:** Use framework-sanctioned methods for rendering data. Do not bypass auto-escaping mechanisms.
 
 ### 11.5 HttpOnly Cookies
 
-- Set `HttpOnly` flag on all **session cookies** to prevent JavaScript access.
+- Set the `HttpOnly` flag on session cookies that do not need JavaScript access.
 - This mitigates credential theft even if XSS is achieved.
 - **Cannot prevent XSS**, but limits the impact (session hijacking becomes harder).
 
@@ -496,8 +313,8 @@ Set-Cookie: session=abc123; HttpOnly; Secure; SameSite=Strict
 
 ### 11.6 SameSite Cookie Attribute
 
-- `SameSite=Strict` or `Lax` prevents CSRF and can limit some XSS data exfiltration.
-- `SameSite=None` requires `Secure` flag and should be avoided where possible.
+- `SameSite=Strict` or `Lax` provides CSRF-related protections, but it does not prevent XSS or stop JavaScript already running on the origin from reading available data.
+- `SameSite=None` requires the `Secure` flag and should be used only when cross-site cookie use is required.
 
 ### 11.7 Dependency Management and Libraries
 
@@ -545,7 +362,7 @@ Set-Cookie: session=abc123; HttpOnly; Secure; SameSite=Strict
 #### **.NET (C# ASP.NET Core)**
 - `HtmlEncoder.Default` for Razor auto-escaping
 - `@Html.Raw()` only when you truly need raw HTML
-- `AntiXssEncoder` class for whitelist-based encoding
+- Use framework-provided encoders and a maintained sanitizer for HTML
 - CSP via middleware
 
 ### 11.10 Pre-Production Checklist
@@ -579,8 +396,6 @@ Before deploying to production, verify:
 ---
 
 **Bottom line:** Prevention is **multi-layered**. Output encoding is non-negotiable. CSP is the force multiplier. Frameworks help, but you must still understand the underlying risks. Always test, monitor, and update.
-
----
 
 ---
 
@@ -594,7 +409,7 @@ This repository has been structured as a comprehensive XSS training and DevSecOp
 
 | Type | Mechanism | Context | Breaking Strategy |
 |------|-----------|---------|-------------------|
-| **Reflected** | Payload in request, echoed in response | HTML body, attribute, JS, URL | `</script>`, `'``, vector neutralization |
+| **Reflected** | Payload in request, echoed in response | HTML body, attribute, JS, URL | Context-specific context breaking and neutralization |
 | **Stored** | Payload saved, rendered for other users | Persistent storage, later rendering | Same as reflected, plus long-term impact |
 | **DOM-based** | Client-side JS writes untrusted data | `innerHTML`, `outerHTML`, `document.write` | `textContent`, `createTextNode`, trusted types |
 | **Blind** | Payload executes in unseen context | Admin panels, support tickets | Out-of-band monitoring, callback servers |
@@ -626,20 +441,20 @@ This repository has been structured as a comprehensive XSS training and DevSecOp
 
 **12.4 Mutation XSS (mXSS)**
 
-- **Double encoding**: `%253Cscript%253E` → `%3Cscript%3E` → `<script>`
-- **Character rebalancing**: `</ScRipt>` → `</script>` (case mixing)
-- **Attribute closure**: `<img src="x" onerror="1"` → executes when `1` coerced to string
-- **ProtoHybrid**: Prototype pollution combined with HTML injection
+- **Double encoding**: a value may be decoded more than once by a proxy or application
+- **Sanitizer/parser mismatch**: different HTML parsing rules can change how sanitized markup is interpreted
+- **Mutation after parsing**: DOM manipulation can change a previously safe fragment into active markup
+- **Prototype pollution combined with HTML injection**: may be relevant in applications that merge untrusted objects unsafely
 
 **12.5 Bypass Techniques & Defenses**
 
 | Bypass | Defense |
 |---|---|
-| **Case mixing**: `<ScRiPt>` | Input whitelist, case-normalization before processing |
-| **Unicode homoglyphs**: `\u043e<script\u043e>` | Normalize Unicode, deny unknown charsets |
-| **IDN homoglyphs**: `xn--bcher-kva.de` | Punycode validation, allowlist domains |
-| **Event handler omission**: `<img onerror=alert>` | Require event handler syntax, lint rules |
-| **Source angle brackets**: `fromCharCode(60,115,99,114,105,112,116)` | Audit `fromCharCode`, `fromCodePoint` usage |
+| **Case mixing**: `<ScRiPt>` | Use a maintained HTML sanitizer and context-aware output encoding |
+| **Unicode normalization differences** | Normalize and validate input consistently, while retaining safe parser behavior |
+| **IDN homoglyphs**: `xn--bcher-kva.de` | Validate domain names and display Unicode names safely |
+| **Event handlers**: `<img src=x onerror=...>` | Disallow untrusted HTML or remove event attributes with a maintained sanitizer |
+| **Dynamic code construction** | Avoid `eval`, `Function`, `setTimeout` strings, and dynamic HTML sinks |
 
 ---
 
@@ -660,10 +475,10 @@ app.get("/search", (req, res) => {
 // ✅ PATCHED
 app.get("/search", (req, res) => {
   res.send(`<h1>Results for: ${encodeForHTML(req.query.q)}</h1>`)  // Safe: encoded
-);
+});
 ```
 
-**Test**: `GET /search?q=<script>alert(1)</script>` → Alert only appears in patched version.
+**Test**: `GET /search?q=<script>alert(1)</script>` → the payload executes in the vulnerable version; the patched version renders it as text.
 
 **Lab 2: Stored XSS in Python/Flask**
 
@@ -688,12 +503,11 @@ def post():
 **Lab 3: DOM XSS in React**
 
 ```jsx
-// ❌ VULNERABLE
-<h1>{userName}</h1>  // JSX auto-escapes, but dangerous with dangerouslySetInnerHTML
+// ✅ SAFE BY DEFAULT
+<h1>{userName}</h1>  // JSX escapes the value as text
 
-// ✅ PATCHED
-<h1>{userName}</h1>  // Safe: JSX escaping default
-// Never use: <h1 dangerouslySetInnerHTML={{__html: userName}} />
+// ❌ DANGEROUS IF USER-CONTROLLED DATA IS PASSED THROUGH
+<h1 dangerouslySetInnerHTML={{__html: userName}} />
 ```
 
 ---
@@ -811,7 +625,7 @@ A champions program embeds security ownership inside product teams. Champions re
 
 ## 12.14 Advanced DevSecOps Controls
 
-Beyond the core防护 layers, these additional controls provide deeper protection against XSS in sophisticated threat models:
+Beyond the core protection layers, these additional controls provide deeper protection against XSS in sophisticated threat models:
 
 ### 12.14.1 Runtime Application Self-Protection (RASP)
 - Instruments the application process itself to block dangerous sink calls at runtime
@@ -827,9 +641,9 @@ Beyond the core防护 layers, these additional controls provide deeper protectio
 - **Best practice**: Generate hashes from minified production assets, not development sources
 
 ### 12.14.3 Cross-Origin Resource Sharing (CORS) Hardening
-- Restrict `Access-Control-Allow-Origin` to specific origins rather than `*` or `site`
+- Restrict `Access-Control-Allow-Origin` to explicit trusted origins rather than `*` or reflective values
 - Combine with `Access-Control-Allow-Methods` and `Access-Control-Allow-Headers`
-- Prevents malicious sites from reading vulnerable page responses (can facilitate XSS data exfiltration)
+- Restricts which origins can read cross-origin responses; it does not prevent XSS on the vulnerable origin
 - **Implementation**: 
   ```http
   Access-Control-Allow-Origin: https://trusted.example.com
@@ -847,7 +661,7 @@ Beyond the core防护 layers, these additional controls provide deeper protectio
   ```
   Or in HTML: `<meta http-equiv="Permissions-Policy" content="camera=;">`
 
-### 12.14.4 Content Security Policy (CSP) Advanced Patterns
+### 12.14.5 Content Security Policy (CSP) Advanced Patterns
 
 #### **Nonce-based Inline Script**
 ```http
@@ -873,24 +687,24 @@ Content-Security-Policy-Report-Only: script-src 'self' https://cdn.example.com; 
 - Collect violation reports to fine-tune policy
 - Deploy to enforcement only after zero violations in 2-4 weeks
 
-### 12.14.5 HTTP Strict Transport Security (HSTS) with Preload
-- Forces HTTPS, preventing protocol downgrade attacks that could bypass XSS protections
+### 12.14.6 HTTP Strict Transport Security (HSTS) with Preload
+- Forces HTTPS, helping prevent protocol downgrade attacks
 - **Preload list**: Submit site to browser preload lists for HTTPS-only enforcement
 - **Include subdomains**: `Strict-Transport-Security: max-age=31536000; includeSubDomains; preload`
 
-### 12.14.6 SameSite Cookie with Additional Flags
+### 12.14.7 SameSite Cookie with Additional Flags
 - `SameSite=Strict` prevents CSRF but may break legitimate login flows
 - `SameSite=Lax` balances security and usability
-- **New flag**: `Secure` must always be used with `SameSite`
+- `Secure` should be used for sensitive cookies, especially when `SameSite=None`
 - **Partitioning**: `SameSite=None; Secure; Partitioned` for enhanced privacy
 
-### 12.14.6 Dependency-Pin Snapshot Audit
+### 12.14.8 Dependency-Pin Snapshot Audit
 - **`package-lock.json`/`yarn.lock`/`Cargo.lock`**: Never skip version locks
 - **Dependency auditing**: `npm audit`, `snyk`, `trivy` in CI
 - **SBOM (Software Bill of Materials)**: Generate and maintain for all dependencies
 - **Update cadence**: Monthly security review of dependency tree
 
-### 12.14.7 Logging and Monitoring Enhancements
+### 12.14.9 Logging and Monitoring Enhancements
 
 #### **Structured Log Context**
 Every XSS-relevant event should log:
@@ -908,7 +722,7 @@ Browser → CSP Violation → POST /csp-report → Queue → Processor → Dashb
 - Must not contain raw user input (sanitize before logging)
 - Retain for minimum 90 days for forensic analysis
 
-### 12.14.8 AI/ML-Assisted Detection
+### 12.14.10 AI/ML-Assisted Detection
 
 #### **Anomaly-Based Detection**
 - Monitor normal user behavior patterns (pages visited, actions taken)
