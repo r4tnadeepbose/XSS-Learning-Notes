@@ -200,6 +200,7 @@ Defensive controls to understand:
 - [ ] Confirm impact safely
 - [ ] Document request, response, context, and payload
 - [ ] Report with clear reproduction steps and remediation advice
+- [ ] ADD IT
 
 ---
 
