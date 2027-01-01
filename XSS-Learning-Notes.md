@@ -809,4 +809,121 @@ A champions program embeds security ownership inside product teams. Champions re
 
 ---
 
+## 12.14 Advanced DevSecOps Controls
+
+Beyond the core防护 layers, these additional controls provide deeper protection against XSS in sophisticated threat models:
+
+### 12.14.1 Runtime Application Self-Protection (RASP)
+- Instruments the application process itself to block dangerous sink calls at runtime
+- More precise than network-layer WAF rules since it understands application context
+- Can prevent exploitation even if input validation fails
+- **Implementation**: Language-specific RASP agents (Java Agent, Node.js module, PHP patch)
+- **Trade-offs**: Performance overhead, potential false positives, requires agent deployment
+
+### 12.14.2 Subresource Integrity (SRI)
+- Allows browsers to verify fetched resources (CSS, JS) against expected hashes
+- Prevents compromise of CDN-hosted libraries from resulting in XSS
+- **Implementation**: `integrity="sha384-xxxXXXxxx..."` attribute on `<script>` and `<link>` tags
+- **Best practice**: Generate hashes from minified production assets, not development sources
+
+### 12.14.3 Cross-Origin Resource Sharing (CORS) Hardening
+- Restrict `Access-Control-Allow-Origin` to specific origins rather than `*` or `site`
+- Combine with `Access-Control-Allow-Methods` and `Access-Control-Allow-Headers`
+- Prevents malicious sites from reading vulnerable page responses (can facilitate XSS data exfiltration)
+- **Implementation**: 
+  ```http
+  Access-Control-Allow-Origin: https://trusted.example.com
+  Access-Control-Allow-Methods: GET, POST, OPTIONS
+  Access-Control-Allow-Headers: Content-Type, X-CSRF-Token
+  ```
+
+### 12.14.4 Feature Policy / Permissions Policy
+- Control browser features and APIs available to the page
+- Can disable `camera`, `microphone`, `geolocation`, `payment` etc.
+- Reduces attack surface if XSS is achieved
+- **Implementation**: 
+  ```http
+  Permissions-Policy: camera=(), microphone=(), geolocation=()
+  ```
+  Or in HTML: `<meta http-equiv="Permissions-Policy" content="camera=;">`
+
+### 12.14.4 Content Security Policy (CSP) Advanced Patterns
+
+#### **Nonce-based Inline Script**
+```http
+Content-Security-Policy: script-src 'nonce-abc123xyz';
+```
+- Requires sending the same nonce in `<script>` tags
+- Allows selective inline scripts while blocking injected ones
+- **Rotation**: Nonce should be regenerated per request (not per page)
+
+#### **Hash-based Inline Script**
+```http
+Content-Security-Policy: script-src 'sha256-xxxXXXxxx...';
+```
+- Hash of the exact inline script content
+- More stable than nonce across minor changes
+- **Limitation**: Cannot be used with `unsafe-inline` fallback
+
+#### **Report-Only Mode First**
+```http
+Content-Security-Policy-Report-Only: script-src 'self' https://cdn.example.com; report-uri /csp-violation;
+```
+- Validate CSP policy before enforcing
+- Collect violation reports to fine-tune policy
+- Deploy to enforcement only after zero violations in 2-4 weeks
+
+### 12.14.5 HTTP Strict Transport Security (HSTS) with Preload
+- Forces HTTPS, preventing protocol downgrade attacks that could bypass XSS protections
+- **Preload list**: Submit site to browser preload lists for HTTPS-only enforcement
+- **Include subdomains**: `Strict-Transport-Security: max-age=31536000; includeSubDomains; preload`
+
+### 12.14.6 SameSite Cookie with Additional Flags
+- `SameSite=Strict` prevents CSRF but may break legitimate login flows
+- `SameSite=Lax` balances security and usability
+- **New flag**: `Secure` must always be used with `SameSite`
+- **Partitioning**: `SameSite=None; Secure; Partitioned` for enhanced privacy
+
+### 12.14.6 Dependency-Pin Snapshot Audit
+- **`package-lock.json`/`yarn.lock`/`Cargo.lock`**: Never skip version locks
+- **Dependency auditing**: `npm audit`, `snyk`, `trivy` in CI
+- **SBOM (Software Bill of Materials)**: Generate and maintain for all dependencies
+- **Update cadence**: Monthly security review of dependency tree
+
+### 12.14.7 Logging and Monitoring Enhancements
+
+#### **Structured Log Context**
+Every XSS-relevant event should log:
+- Route/endpoint
+- User ID (or `anonymous`)
+- Input source (parameter, header, body)
+- CSP violation details (if applicable)
+- Session ID (hashed, not raw)
+- Timestamp in ISO 8601
+
+#### **CSP Violation Pipeline**
+```
+Browser → CSP Violation → POST /csp-report → Queue → Processor → Dashboard → Alert
+```
+- Must not contain raw user input (sanitize before logging)
+- Retain for minimum 90 days for forensic analysis
+
+### 12.14.8 AI/ML-Assisted Detection
+
+#### **Anomaly-Based Detection**
+- Monitor normal user behavior patterns (pages visited, actions taken)
+- Flag deviations that could indicate XSS-based account takeover
+- **False positive rate**: Must be < 1% to be actionable
+
+#### **Behavioral Analysis**
+- Track frequency of parameter modifications
+- Monitor for encoding anomalies (mixing encoded/unencoded chars)
+- Detect rapid successive payload attempts from same source
+
+---
+
+**Bottom line**: Advanced controls provide defense-in-depth but should never replace core application-layer protections. Output encoding, CSP, and input validation remain the foundation. Advanced controls are the safety net for when those fail.
+
+---
+
 *Generated from educational XSS learning notes for authorized security testing and learning purposes only.*
