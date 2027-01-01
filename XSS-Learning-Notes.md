@@ -615,7 +615,7 @@ Beyond the core防护 layers, these additional controls provide deeper protectio
   ```
   Or in HTML: `<meta http-equiv="Permissions-Policy" content="camera=;">`
 
-### 12.14.4 Content Security Policy (CSP) Advanced Patterns
+### 12.14.5 Content Security Policy (CSP) Advanced Patterns
 
 #### **Nonce-based Inline Script**
 ```http
@@ -641,24 +641,24 @@ Content-Security-Policy-Report-Only: script-src 'self' https://cdn.example.com; 
 - Collect violation reports to fine-tune policy
 - Deploy to enforcement only after zero violations in 2-4 weeks
 
-### 12.14.5 HTTP Strict Transport Security (HSTS) with Preload
+### 12.14.6 HTTP Strict Transport Security (HSTS) with Preload
 - Forces HTTPS, preventing protocol downgrade attacks that could bypass XSS protections
 - **Preload list**: Submit site to browser preload lists for HTTPS-only enforcement
 - **Include subdomains**: `Strict-Transport-Security: max-age=31536000; includeSubDomains; preload`
 
-### 12.14.6 SameSite Cookie with Additional Flags
+### 12.14.7 SameSite Cookie with Additional Flags
 - `SameSite=Strict` prevents CSRF but may break legitimate login flows
 - `SameSite=Lax` balances security and usability
 - **New flag**: `Secure` must always be used with `SameSite`
 - **Partitioning**: `SameSite=None; Secure; Partitioned` for enhanced privacy
 
-### 12.14.6 Dependency-Pin Snapshot Audit
+### 12.14.8 Dependency-Pin Snapshot Audit
 - **`package-lock.json`/`yarn.lock`/`Cargo.lock`**: Never skip version locks
 - **Dependency auditing**: `npm audit`, `snyk`, `trivy` in CI
 - **SBOM (Software Bill of Materials)**: Generate and maintain for all dependencies
 - **Update cadence**: Monthly security review of dependency tree
 
-### 12.14.7 Logging and Monitoring Enhancements
+### 12.14.9 Logging and Monitoring Enhancements
 
 #### **Structured Log Context**
 Every XSS-relevant event should log:
@@ -676,7 +676,7 @@ Browser → CSP Violation → POST /csp-report → Queue → Processor → Dashb
 - Must not contain raw user input (sanitize before logging)
 - Retain for minimum 90 days for forensic analysis
 
-### 12.14.8 AI/ML-Assisted Detection
+### 12.14.10 AI/ML-Assisted Detection
 
 #### **Anomaly-Based Detection**
 - Monitor normal user behavior patterns (pages visited, actions taken)
