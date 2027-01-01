@@ -197,7 +197,6 @@ Defensive controls to understand:
 - [ ] Confirm impact safely
 - [ ] Document request, response, context, and payload
 - [ ] Report with clear reproduction steps and remediation advice
-- [ ] ADD IT
 
 ---
 
@@ -208,9 +207,9 @@ Defensive controls to understand:
 - **Break the context** before choosing a payload.
 - Use the simplest payload that proves the issue.
 - Prefer **least user interaction**.
-- HTML tags need event handlers to execute JavaScript.
+- Ordinary HTML elements usually need event handlers or executable attributes to run JavaScript; a `<script>` element executes directly.
 - Filters and regex must be understood before bypass attempts.
-- Blind XSS often appears in review boxes, parameters, and agent headers.
+- Blind XSS often appears in review boxes, support tickets, parameters, and `User-Agent` headers.
 - Always test only with authorization.
 
 ---
@@ -416,12 +415,12 @@ This repository has been structured as a comprehensive XSS training and DevSecOp
 
 | Context | Encoding Function | Example |
 |---|---|---|
-| **HTML body** | `htmlspecialchars()` / `encodeForHTML()` | `<` → `&lt;` |
-| **Attribute** | `encodeForAttribute()` | `"` → `&quot;` |
-| **JavaScript** | `encodeForJavaScript()` | `\` → `\\` |
-| **URL parameters** | `encodeForURI()` | Space → `%20` |
-| **CSS** | `encodeForCSS()` | Backslash → `\\` |
-| **Event handlers** | `encodeForEvent()` | `"` → `&#x22;` |
+| **HTML body** | HTML encoding | `<` → `&lt;` |
+| **Attribute** | Attribute encoding | `"` → `&quot;` |
+| **JavaScript** | JavaScript string encoding | `\` → `\\` |
+| **URL parameters** | URL encoding | Space → `%20` |
+| **CSS** | CSS encoding | Backslash → `\\` |
+| **Event-handler code** | JavaScript encoding in the script context | Avoid constructing handlers from untrusted data |
 
 ---
 
@@ -434,7 +433,7 @@ This repository has been structured as a comprehensive XSS training and DevSecOp
 | `innerHTML` | `el.innerHTML = userInput` | `el.textContent = userInput` |
 | `outerHTML` | `el.outerHTML = userInput` | `el.textContent = userInput; el.parent.replaceChild(...)` |
 | `document.write` | `document.write(userInput)` | Avoid entirely; use `document.body.textContent` |
-| `location.href` | `location.href = userInput` | `window.location.assign(encodeForURI(userInput))` |
+| `location.href` | `location.href = userInput` | Validate protocol/origin and use a framework-approved navigation method |
 | `setAttribute` | `el.setAttribute("href", userInput)` | Validate/whitelist before setting |
 
 **12.4 Mutation XSS (mXSS)**
@@ -458,7 +457,7 @@ This repository has been structured as a comprehensive XSS training and DevSecOp
 
 ### Module 3: Vulnerable vs Patched Labs
 
-**12.4 Hands-On Code Labs**
+**12.6 Hands-On Code Labs**
 
 Each lab provides a vulnerable version and its patched counterpart, with automated tests.
 
@@ -512,7 +511,7 @@ def post():
 
 ### Module 4: DevSecOps Pipelines
 
-**12.5 CI/CD Security Gates**
+**12.7 CI/CD Security Gates**
 
 | Stage | Gate | Tooling | Failure |
 |---|---|---|---|
@@ -523,7 +522,7 @@ def post():
 | **Deploy** | Security headers check | Custom script verifying CSP, HttpOnly, SameSite | Blocks deploy if missing |
 | **Post-deploy** | CSP violation ingestion, synthetic canary | CSP endpoint, scheduled XSS canary tests | Pages on-call, does not block |
 
-**12.6 Pre-commit Hook Example (Git)**
+**12.8 Pre-commit Hook Example (Git)**
 
 ```bash
 # .git/hooks/pre-commit
@@ -531,7 +530,7 @@ semgrep --config auto --json --files=$STAGED_FILES
 # Exit 1 if findings > 0
 ```
 
-**12.7 GitHub Actions Workflow**
+**12.9 GitHub Actions Workflow**
 
 ```yaml
 name: XSS Security Scan
@@ -552,7 +551,7 @@ jobs:
 
 ### Module 5: Playbooks & RACI Matrix
 
-**12.7 Incident Response Runbook**
+**12.10 Incident Response Runbook**
 
 | Step | Action | Owner |
 |---|---|---|
@@ -563,7 +562,7 @@ jobs:
 | **Review** | Document gap, close specific vulnerability | All roles |
 | **Disclose** | Notify if cookie theft confirmed | Legal/compliance |
 
-**12.8 RACI Matrix for XSS Prevention**
+**12.11 RACI Matrix for XSS Prevention**
 
 | Activity | Dev team | Security champion | AppSec/Eng | Platform/SRE |
 |---|---|---|---|---|
@@ -580,7 +579,7 @@ jobs:
 
 ### Module 6: Metrics & Maturity Model
 
-**12.9 Key Metrics**
+**12.12 Key Metrics**
 
 | Metric | Definition | Target |
 |---|---|---|
@@ -590,13 +589,13 @@ jobs:
 | **CSP coverage** | Routes serving CSP with no `unsafe-inline` | 100% |
 | **Gate bypass rate** | Merges overriding blocking security gates | 0% |
 
-**12.10 Three-Level Maturity Model**
+**12.13 Three-Level Maturity Model**
 
 - **Reactive**: XSS caught only by external reports/pentests; no CI gates
 - **Managed**: SAST, DAST, SCA gates exist and block merges; CSP on some routes; metrics manual
 - **Optimized**: Gates block by default across all services; CSP with Trusted Types on all routes; metrics on dashboard reviewed monthly; escaped-defect rate trending toward zero
 
-**12.11 OWASP/ASVS Mapping**
+**12.14 OWASP/ASVS Mapping**
 
 | Control | OWASP Top 10 (2021) | OWASP ASVS v5 | NIST SSDF |
 |---|---|---|---|
@@ -611,34 +610,34 @@ jobs:
 
 ### Module 7: Standards & Compliance
 
-**12.12 Compliance Mapping**
+**12.15 Compliance Mapping**
 
 The repository maps XSS prevention controls to named standards, making audit and compliance reporting a byproduct of existing pipeline activity rather than a separate annual exercise. Each control section includes its OWASP ASVS and NIST SSDF reference numbers for easy verification.
 
-**12.13 Security Champions Program**
+**12.16 Security Champions Program**
 
-A champions program embeds security ownership inside product teams. Champions receive 10-20% sprint allocation, a direct escalation path to AppSec, and visibility into vulnerability metrics. The RACI matrix (Section 12.8) clarifies roles: Champions are Responsible for PR reviews and training delivery, Consulted on SAST/DAST rule-setting, and Informed on deployment decisions.
+A champions program embeds security ownership inside product teams. Champions receive 10-20% sprint allocation, a direct escalation path to AppSec, and visibility into vulnerability metrics. The RACI matrix (Section 12.11) clarifies roles: Champions are Responsible for PR reviews and training delivery, Consulted on SAST/DAST rule-setting, and Informed on deployment decisions.
 
 ---
 
-## 12.14 Advanced DevSecOps Controls
+## 12.17 Advanced DevSecOps Controls
 
 Beyond the core protection layers, these additional controls provide deeper protection against XSS in sophisticated threat models:
 
-### 12.14.1 Runtime Application Self-Protection (RASP)
+### 12.17.1 Runtime Application Self-Protection (RASP)
 - Instruments the application process itself to block dangerous sink calls at runtime
 - More precise than network-layer WAF rules since it understands application context
 - Can prevent exploitation even if input validation fails
 - **Implementation**: Language-specific RASP agents (Java Agent, Node.js module, PHP patch)
 - **Trade-offs**: Performance overhead, potential false positives, requires agent deployment
 
-### 12.14.2 Subresource Integrity (SRI)
+### 12.17.2 Subresource Integrity (SRI)
 - Allows browsers to verify fetched resources (CSS, JS) against expected hashes
 - Prevents compromise of CDN-hosted libraries from resulting in XSS
 - **Implementation**: `integrity="sha384-xxxXXXxxx..."` attribute on `<script>` and `<link>` tags
 - **Best practice**: Generate hashes from minified production assets, not development sources
 
-### 12.14.3 Cross-Origin Resource Sharing (CORS) Hardening
+### 12.17.3 Cross-Origin Resource Sharing (CORS) Hardening
 - Restrict `Access-Control-Allow-Origin` to explicit trusted origins rather than `*` or reflective values
 - Combine with `Access-Control-Allow-Methods` and `Access-Control-Allow-Headers`
 - Restricts which origins can read cross-origin responses; it does not prevent XSS on the vulnerable origin
@@ -649,7 +648,7 @@ Beyond the core protection layers, these additional controls provide deeper prot
   Access-Control-Allow-Headers: Content-Type, X-CSRF-Token
   ```
 
-### 12.14.4 Feature Policy / Permissions Policy
+### 12.17.4 Feature Policy / Permissions Policy
 - Control browser features and APIs available to the page
 - Can disable `camera`, `microphone`, `geolocation`, `payment` etc.
 - Reduces attack surface if XSS is achieved
@@ -659,7 +658,7 @@ Beyond the core protection layers, these additional controls provide deeper prot
   ```
   Or in HTML: `<meta http-equiv="Permissions-Policy" content="camera=;">`
 
-### 12.14.5 Content Security Policy (CSP) Advanced Patterns
+### 12.17.5 Content Security Policy (CSP) Advanced Patterns
 
 #### **Nonce-based Inline Script**
 ```http
@@ -685,24 +684,24 @@ Content-Security-Policy-Report-Only: script-src 'self' https://cdn.example.com; 
 - Collect violation reports to fine-tune policy
 - Deploy to enforcement only after zero violations in 2-4 weeks
 
-### 12.14.6 HTTP Strict Transport Security (HSTS) with Preload
+### 12.17.6 HTTP Strict Transport Security (HSTS) with Preload
 - Forces HTTPS, helping prevent protocol downgrade attacks
 - **Preload list**: Submit site to browser preload lists for HTTPS-only enforcement
 - **Include subdomains**: `Strict-Transport-Security: max-age=31536000; includeSubDomains; preload`
 
-### 12.14.7 SameSite Cookie with Additional Flags
+### 12.17.7 SameSite Cookie with Additional Flags
 - `SameSite=Strict` prevents CSRF but may break legitimate login flows
 - `SameSite=Lax` balances security and usability
 - `Secure` should be used for sensitive cookies, especially when `SameSite=None`
 - **Partitioning**: `SameSite=None; Secure; Partitioned` for enhanced privacy
 
-### 12.14.8 Dependency-Pin Snapshot Audit
+### 12.17.8 Dependency-Pin Snapshot Audit
 - **`package-lock.json`/`yarn.lock`/`Cargo.lock`**: Never skip version locks
 - **Dependency auditing**: `npm audit`, `snyk`, `trivy` in CI
 - **SBOM (Software Bill of Materials)**: Generate and maintain for all dependencies
 - **Update cadence**: Monthly security review of dependency tree
 
-### 12.14.9 Logging and Monitoring Enhancements
+### 12.17.9 Logging and Monitoring Enhancements
 
 #### **Structured Log Context**
 Every XSS-relevant event should log:
@@ -720,7 +719,7 @@ Browser → CSP Violation → POST /csp-report → Queue → Processor → Dashb
 - Must not contain raw user input (sanitize before logging)
 - Retain for minimum 90 days for forensic analysis
 
-### 12.14.10 AI/ML-Assisted Detection
+### 12.17.10 AI/ML-Assisted Detection
 
 #### **Anomaly-Based Detection**
 - Monitor normal user behavior patterns (pages visited, actions taken)
