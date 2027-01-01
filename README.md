@@ -200,7 +200,7 @@ Defensive controls to understand:
 - [ ] Confirm impact safely
 - [ ] Document request, response, context, and payload
 - [ ] Report with clear reproduction steps and remediation advice
-- [ ] ADD IT
+- [x] **DevSecOps Playbook:** [XSS Prevention — A DevSecOps & Security Engineering Playbook (PDF)](./XSS_Prevention_DevSecOps_Playbook.pdf) ([Download Raw PDF](https://raw.githubusercontent.com/r4tnadeepbose/XSS-Learning-Notes/main/XSS_Prevention_DevSecOps_Playbook.pdf))
 
 ---
 
