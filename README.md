@@ -17,7 +17,7 @@
 8. [Sanitization and Defense](#8-sanitization-and-defense)
 9. [Quick Testing Checklist](#9-quick-testing-checklist)
 10. [Key Takeaways](#10-key-takeaways)
-11. [Prevention Stack — Security Engineer's Depth Guide](#11-prevention-stack---security-engineers-depth-guide)
+11. [Prevention Stack — Security Engineer's Depth Guide](#11-prevention-stack-security-engineers-depth-guide)
 
 ---
 
@@ -217,7 +217,7 @@ Defensive controls to understand:
 
 ---
 
-## 11. Prevention Stack — Security Engineer's Depth Guide
+## 11. Prevention Stack Security Engineer's Depth Guide
 
 Preventing XSS requires a **defense-in-depth** approach. No single control is sufficient on its own. Below is a layered security engineer's perspective on preventing XSS from the code level through the entire technology stack.
 
