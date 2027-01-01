@@ -17,6 +17,7 @@
 8. [Sanitization and Defense](#8-sanitization-and-defense)
 9. [Quick Testing Checklist](#9-quick-testing-checklist)
 10. [Key Takeaways](#10-key-takeaways)
+11. [Prevention Stack — Security Engineer's Depth Guide](#11-prevention-stack---security-engineers-depth-guide)
 
 ---
 
@@ -395,7 +396,5 @@ Before deploying to production, verify:
 **Bottom line:** Prevention is **multi-layered**. Output encoding is non-negotiable. CSP is the force multiplier. Frameworks help, but you must still understand the underlying risks. Always test, monitor, and update.
 
 ---
-
-*Generated from educational XSS learning notes for authorized security testing and learning purposes only.*
 
 *Generated from educational XSS learning notes for authorized security testing and learning purposes only.*
