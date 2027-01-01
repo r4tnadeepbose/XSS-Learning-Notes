@@ -19,8 +19,6 @@
 10. [Key Takeaways](#10-key-takeaways)
 11. [Prevention Stack — Security Engineer's Depth Guide](#11-prevention-stack-security-engineers-depth-guide)
 
-11. [Prevention Stack — Security Engineer's Depth Guide](#11-prevention-stack-security-engineers-depth-guide)
-
 ---
 
 ## 1. What XSS Is
